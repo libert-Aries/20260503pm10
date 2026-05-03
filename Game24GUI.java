@@ -214,7 +214,7 @@ public class Game24GUI extends JFrame {
         JPanel bottomPanel = new JPanel(new BorderLayout(10, 10));
         bottomPanel.setBorder(BorderFactory.createEmptyBorder(5, 10, 10, 10));
         
-        JLabel hintLabel = new JLabel("提示: 使用括号可以改变运算顺序，例如: (3 + 3) * (8 - 4) = 24", JLabel.CENTER);
+        JLabel hintLabel = new JLabel("提示: 使用括号改变顺序，支持 A=1, J=11, Q=12, K=13 输入，例如: (A + 3) * (8 - 4) = 24", JLabel.CENTER);
         hintLabel.setFont(new Font("微软雅黑", Font.PLAIN, 11));
         hintLabel.setForeground(new Color(120, 120, 120));
         

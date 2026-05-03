@@ -1,3 +1,6 @@
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Stack;
 
 public class CalcUtil {
@@ -35,8 +38,9 @@ public class CalcUtil {
                 }
                 lastWasOperator = true;
                 lastWasOpenParen = false;
-            } else if (Character.isDigit(c)) {
-                while (i + 1 < expression.length() && Character.isDigit(expression.charAt(i + 1))) {
+            } else if (Character.isDigit(c) || isCardSymbol(c)) {
+                while (i + 1 < expression.length() && 
+                       (Character.isDigit(expression.charAt(i + 1)) || isCardSymbol(expression.charAt(i + 1)))) {
                     i++;
                 }
                 lastWasOperator = false;
@@ -48,39 +52,173 @@ public class CalcUtil {
         return parenBalance == 0 && !lastWasOperator;
     }
 
+    private static boolean isCardSymbol(char c) {
+        return c == 'A' || c == 'a' || 
+               c == 'J' || c == 'j' || 
+               c == 'Q' || c == 'q' || 
+               c == 'K' || c == 'k';
+    }
+
     public static boolean usesAllNumbers(String expression, int[] numbers) {
-        String expr = expression.replaceAll("[+\\-*/()\\s]", " ");
-        String[] tokens = expr.split("\\s+");
-        java.util.List<Integer> usedNumbers = new java.util.ArrayList<>();
-        
-        for (String token : tokens) {
-            if (!token.isEmpty()) {
-                try {
-                    int num = Integer.parseInt(token);
-                    usedNumbers.add(num);
-                } catch (NumberFormatException e) {
-                    return false;
-                }
-            }
+        if (expression == null || expression.trim().isEmpty()) {
+            return false;
         }
+
+        List<Integer> usedNumbers = parseNumbersFromExpression(expression);
         
+        if (usedNumbers == null) {
+            return false;
+        }
+
         if (usedNumbers.size() != numbers.length) {
             return false;
         }
-        
-        java.util.List<Integer> expectedNumbers = new java.util.ArrayList<>();
+
+        List<Integer> expectedNumbers = new ArrayList<>();
         for (int n : numbers) {
             expectedNumbers.add(n);
         }
-        
-        java.util.Collections.sort(usedNumbers);
-        java.util.Collections.sort(expectedNumbers);
-        
+
+        Collections.sort(usedNumbers);
+        Collections.sort(expectedNumbers);
+
         return usedNumbers.equals(expectedNumbers);
     }
 
+    private static List<Integer> parseNumbersFromExpression(String expression) {
+        List<Integer> numbers = new ArrayList<>();
+        StringBuilder currentToken = new StringBuilder();
+        boolean lastTokenWasNumber = false;
+        int parenCount = 0;
+
+        for (int i = 0; i < expression.length(); i++) {
+            char c = expression.charAt(i);
+            char prevChar = (i > 0) ? expression.charAt(i - 1) : '\0';
+
+            if (Character.isDigit(c)) {
+                currentToken.append(c);
+                lastTokenWasNumber = false;
+            } else if (isCardSymbol(c)) {
+                currentToken.append(c);
+                lastTokenWasNumber = false;
+            } else if (c == '+' || c == '-' || c == '*' || c == '/') {
+                if (currentToken.length() > 0) {
+                    Integer num = parseToken(currentToken.toString());
+                    if (num == null) {
+                        return null;
+                    }
+                    numbers.add(num);
+                    currentToken.setLength(0);
+                }
+
+                if (c == '-') {
+                    if (i == 0 || isOperatorContext(prevChar)) {
+                        if (i + 1 < expression.length() && 
+                            (Character.isDigit(expression.charAt(i + 1)) || isCardSymbol(expression.charAt(i + 1)))) {
+                            return null;
+                        }
+                    }
+                }
+                lastTokenWasNumber = false;
+            } else if (c == '(') {
+                if (currentToken.length() > 0) {
+                    Integer num = parseToken(currentToken.toString());
+                    if (num == null) {
+                        return null;
+                    }
+                    numbers.add(num);
+                    currentToken.setLength(0);
+                }
+                parenCount++;
+                lastTokenWasNumber = false;
+            } else if (c == ')') {
+                if (currentToken.length() > 0) {
+                    Integer num = parseToken(currentToken.toString());
+                    if (num == null) {
+                        return null;
+                    }
+                    numbers.add(num);
+                    currentToken.setLength(0);
+                }
+                parenCount--;
+                lastTokenWasNumber = true;
+            } else if (c == ' ') {
+                if (currentToken.length() > 0) {
+                    Integer num = parseToken(currentToken.toString());
+                    if (num == null) {
+                        return null;
+                    }
+                    numbers.add(num);
+                    currentToken.setLength(0);
+                }
+            } else {
+                return null;
+            }
+        }
+
+        if (currentToken.length() > 0) {
+            Integer num = parseToken(currentToken.toString());
+            if (num == null) {
+                return null;
+            }
+            numbers.add(num);
+        }
+
+        return numbers;
+    }
+
+    private static boolean isOperatorContext(char c) {
+        return c == '+' || c == '-' || c == '*' || c == '/' || c == '(' || c == '\0';
+    }
+
+    private static Integer parseToken(String token) {
+        if (token == null || token.isEmpty()) {
+            return null;
+        }
+
+        String upperToken = token.toUpperCase();
+
+        switch (upperToken) {
+            case "A":
+                return 1;
+            case "J":
+                return 11;
+            case "Q":
+                return 12;
+            case "K":
+                return 13;
+            default:
+                try {
+                    int num = Integer.parseInt(token);
+                    if (num < 1 || num > 13) {
+                        return null;
+                    }
+                    return num;
+                } catch (NumberFormatException e) {
+                    return null;
+                }
+        }
+    }
+
     public static double calculate(String expression) {
-        return evaluatePostfix(infixToPostfix(expression));
+        String normalizedExpr = normalizeExpression(expression);
+        return evaluatePostfix(infixToPostfix(normalizedExpr));
+    }
+
+    private static String normalizeExpression(String expression) {
+        StringBuilder normalized = new StringBuilder();
+        
+        for (int i = 0; i < expression.length(); i++) {
+            char c = expression.charAt(i);
+            if (isCardSymbol(c)) {
+                int num = parseToken(String.valueOf(c));
+                normalized.append(num);
+            } else {
+                normalized.append(c);
+            }
+        }
+        
+        return normalized.toString();
     }
 
     public static boolean is24(double result) {
@@ -157,9 +295,15 @@ public class CalcUtil {
                 stack.push(num);
             } catch (NumberFormatException e) {
                 if (isOperator(token.charAt(0))) {
+                    if (stack.size() < 2) {
+                        return Double.NaN;
+                    }
                     double b = stack.pop();
                     double a = stack.pop();
                     double result = applyOperator(a, b, token.charAt(0));
+                    if (Double.isNaN(result)) {
+                        return Double.NaN;
+                    }
                     stack.push(result);
                 }
             }
