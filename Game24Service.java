@@ -4,10 +4,19 @@ import java.util.Random;
 
 public class Game24Service {
     private static final double EPSILON = 1e-6;
-    private static final char[] OPERATORS = {'+', '-', '*', '/'};
     private static final Random random = new Random();
 
-    private String currentSolution;
+    private static class NumberWithExpr {
+        double value;
+        String expression;
+
+        NumberWithExpr(double value, String expression) {
+            this.value = value;
+            this.expression = expression;
+        }
+    }
+
+    private String foundSolution;
 
     public Card24 generateNewGame(Card24.Difficulty difficulty) {
         int[] numbers;
@@ -29,167 +38,77 @@ public class Game24Service {
     }
 
     public boolean hasSolution(int[] numbers) {
-        List<Double> nums = new ArrayList<>();
+        List<NumberWithExpr> list = new ArrayList<>();
         for (int n : numbers) {
-            nums.add((double) n);
+            list.add(new NumberWithExpr(n, String.valueOf(n)));
         }
-        currentSolution = null;
-        boolean result = findSolution(nums, "");
-        return result;
+        foundSolution = null;
+        return findSolution(list);
     }
 
-    private boolean findSolution(List<Double> nums, String expr) {
+    private boolean findSolution(List<NumberWithExpr> nums) {
         if (nums.size() == 1) {
-            if (Math.abs(nums.get(0) - 24.0) < EPSILON) {
-                currentSolution = expr.isEmpty() ? String.valueOf(nums.get(0).intValue()) : expr;
+            if (Math.abs(nums.get(0).value - 24.0) < EPSILON) {
+                foundSolution = nums.get(0).expression;
                 return true;
             }
             return false;
         }
 
         for (int i = 0; i < nums.size(); i++) {
-            for (int j = 0; j < nums.size(); j++) {
-                if (i == j) continue;
+            for (int j = i + 1; j < nums.size(); j++) {
+                NumberWithExpr a = nums.get(i);
+                NumberWithExpr b = nums.get(j);
 
-                double a = nums.get(i);
-                double b = nums.get(j);
-
-                List<Double> remaining = new ArrayList<>();
+                List<NumberWithExpr> remaining = new ArrayList<>();
                 for (int k = 0; k < nums.size(); k++) {
                     if (k != i && k != j) {
                         remaining.add(nums.get(k));
                     }
                 }
 
-                for (char op : OPERATORS) {
-                    double result;
-                    String newExpr;
-
-                    if (op == '+') {
-                        result = a + b;
-                        if (expr.isEmpty()) {
-                            newExpr = String.format("(%d + %d)", (int) Math.round(a), (int) Math.round(b));
-                        } else {
-                            newExpr = String.format("(%s + %d)", expr, (int) Math.round(b));
-                        }
-                    } else if (op == '-') {
-                        result = a - b;
-                        if (expr.isEmpty()) {
-                            newExpr = String.format("(%d - %d)", (int) Math.round(a), (int) Math.round(b));
-                        } else {
-                            newExpr = String.format("(%s - %d)", expr, (int) Math.round(b));
-                        }
-                    } else if (op == '*') {
-                        result = a * b;
-                        if (expr.isEmpty()) {
-                            newExpr = String.format("(%d * %d)", (int) Math.round(a), (int) Math.round(b));
-                        } else {
-                            newExpr = String.format("(%s * %d)", expr, (int) Math.round(b));
-                        }
-                    } else {
-                        if (Math.abs(b) < EPSILON) continue;
-                        result = a / b;
-                        if (expr.isEmpty()) {
-                            newExpr = String.format("(%d / %d)", (int) Math.round(a), (int) Math.round(b));
-                        } else {
-                            newExpr = String.format("(%s / %d)", expr, (int) Math.round(b));
-                        }
-                    }
-
-                    List<Double> nextList = new ArrayList<>(remaining);
+                List<NumberWithExpr> results = computeAllCombinations(a, b);
+                for (NumberWithExpr result : results) {
+                    List<NumberWithExpr> nextList = new ArrayList<>(remaining);
                     nextList.add(result);
-
-                    String nextExpr;
-                    if (expr.isEmpty()) {
-                        nextExpr = String.format("(%d %c %d)", (int) Math.round(a), op, (int) Math.round(b));
-                    } else {
-                        nextExpr = String.format("(%s %c %d)", expr, op, (int) Math.round(b));
-                    }
-
-                    if (findSolution(nextList, nextExpr)) {
+                    
+                    if (findSolution(nextList)) {
                         return true;
                     }
                 }
             }
         }
         return false;
+    }
+
+    private List<NumberWithExpr> computeAllCombinations(NumberWithExpr a, NumberWithExpr b) {
+        List<NumberWithExpr> results = new ArrayList<>();
+
+        results.add(new NumberWithExpr(a.value + b.value, "(" + a.expression + " + " + b.expression + ")"));
+
+        results.add(new NumberWithExpr(a.value - b.value, "(" + a.expression + " - " + b.expression + ")"));
+        results.add(new NumberWithExpr(b.value - a.value, "(" + b.expression + " - " + a.expression + ")"));
+
+        results.add(new NumberWithExpr(a.value * b.value, "(" + a.expression + " * " + b.expression + ")"));
+
+        if (Math.abs(b.value) > EPSILON) {
+            results.add(new NumberWithExpr(a.value / b.value, "(" + a.expression + " / " + b.expression + ")"));
+        }
+        if (Math.abs(a.value) > EPSILON) {
+            results.add(new NumberWithExpr(b.value / a.value, "(" + b.expression + " / " + a.expression + ")"));
+        }
+
+        return results;
     }
 
     public String findAnySolution(int[] numbers) {
-        List<Double> nums = new ArrayList<>();
+        List<NumberWithExpr> list = new ArrayList<>();
         for (int n : numbers) {
-            nums.add((double) n);
+            list.add(new NumberWithExpr(n, String.valueOf(n)));
         }
-        currentSolution = null;
-        findSolutionWithExpr(nums, "");
-        return currentSolution;
-    }
-
-    private boolean findSolutionWithExpr(List<Double> nums, String currentExpr) {
-        if (nums.size() == 1) {
-            if (Math.abs(nums.get(0) - 24.0) < EPSILON) {
-                currentSolution = currentExpr;
-                return true;
-            }
-            return false;
-        }
-
-        for (int i = 0; i < nums.size(); i++) {
-            for (int j = 0; j < nums.size(); j++) {
-                if (i == j) continue;
-
-                double a = nums.get(i);
-                double b = nums.get(j);
-                int intA = (int) Math.round(a);
-                int intB = (int) Math.round(b);
-
-                List<Double> remaining = new ArrayList<>();
-                for (int k = 0; k < nums.size(); k++) {
-                    if (k != i && k != j) {
-                        remaining.add(nums.get(k));
-                    }
-                }
-
-                String[] possibleOps = {"+", "-", "*", "/"};
-                for (String op : possibleOps) {
-                    double result;
-                    String newExpr;
-
-                    if (currentExpr.isEmpty()) {
-                        if (remaining.isEmpty()) {
-                            newExpr = String.format("%d %s %d", intA, op, intB);
-                        } else {
-                            newExpr = String.format("(%d %s %d)", intA, op, intB);
-                        }
-                    } else {
-                        if (remaining.isEmpty()) {
-                            newExpr = String.format("%s %s %d", currentExpr, op, intB);
-                        } else {
-                            newExpr = String.format("(%s %s %d)", currentExpr, op, intB);
-                        }
-                    }
-
-                    if (op.equals("+")) {
-                        result = a + b;
-                    } else if (op.equals("-")) {
-                        result = a - b;
-                    } else if (op.equals("*")) {
-                        result = a * b;
-                    } else {
-                        if (Math.abs(b) < EPSILON) continue;
-                        result = a / b;
-                    }
-
-                    List<Double> nextList = new ArrayList<>(remaining);
-                    nextList.add(result);
-
-                    if (findSolutionWithExpr(nextList, newExpr)) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        foundSolution = null;
+        findSolution(list);
+        return foundSolution;
     }
 
     public GameResult validateAnswer(Card24 game, String answer) {
